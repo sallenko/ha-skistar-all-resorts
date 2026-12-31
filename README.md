@@ -17,7 +17,8 @@ Fork of [PrimaryInc/ha-skistar-all-resorts](https://github.com/PrimaryInc/ha-ski
 
 - **Right now** and **Daily greeting** sensors with the resort's operations notice and today's message. The full text is in the `text` attribute, and `published` says when SkiStar posted it. Trysil is read in Swedish/Norwegian when Home Assistant is set to Swedish; everything else is in English.
 - **An image entity per webcam** with SkiStar's latest snapshot.
-- **`total`** attribute on the lift and slope counts.
+- **Valle activities** sensor with today's and the next five days' programme in the `events` attribute.
+- **`total`** attribute on the lift and slope counts, and **`closed`** with the names of the lifts that are closed today.
 
 ## Install (HACS / Marketplace)
 1. HACS → ⋮ → **Custom repositories** → add this repository, category **Integration**.
