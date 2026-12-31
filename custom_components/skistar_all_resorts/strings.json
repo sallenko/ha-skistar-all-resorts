@@ -33,6 +33,12 @@
   },
   "entity": {
     "sensor": {
+      "notice": {
+        "name": "Right now"
+      },
+      "greeting": {
+        "name": "Daily greeting"
+      },
       "lifts_open": {
         "name": "Lifts open"
       },

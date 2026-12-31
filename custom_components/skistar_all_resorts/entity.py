@@ -9,6 +9,20 @@ from .const import DOMAIN, RESORTS
 from .coordinator import SkiStarCoordinator
 
 
+class SkiStarResortEntity(CoordinatorEntity[SkiStarCoordinator]):
+    """An entity that belongs to the whole resort, not to one area."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator: SkiStarCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{coordinator.config_entry.entry_id}_resort")},
+            name=f"SkiStar {RESORTS[coordinator.resort]['name']}",
+            manufacturer="SkiStar",
+        )
+
+
 class SkiStarEntity(CoordinatorEntity[SkiStarCoordinator]):
     _attr_has_entity_name = True
 

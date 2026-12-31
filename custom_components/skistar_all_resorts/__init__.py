@@ -23,7 +23,7 @@ from .const import DOMAIN, RESORTS
 from .coordinator import SkiStarConfigEntry, SkiStarCoordinator
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.IMAGE]
 CARD_URL = f"/{DOMAIN}_static/skistar-resort-card.js"
 CARD_VERSION = "0.2.10"
 

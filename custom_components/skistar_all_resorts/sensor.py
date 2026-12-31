@@ -18,7 +18,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import hours
 from .coordinator import SkiStarConfigEntry, SkiStarCoordinator
-from .entity import SkiStarEntity
+from .entity import SkiStarEntity, SkiStarResortEntity
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -109,6 +109,9 @@ SENSORS: tuple[SkiStarSensorDescription, ...] = (
 )
 
 
+MESSAGES = (("notice", "mdi:alert-circle-outline"), ("greeting", "mdi:message-text-outline"))
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: SkiStarConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
@@ -118,6 +121,7 @@ async def async_setup_entry(
         for slug in coordinator.area_slugs
         for description in SENSORS
     )
+    async_add_entities(SkiStarMessage(coordinator, key, icon) for key, icon in MESSAGES)
 
 
 class SkiStarSensor(SkiStarEntity, SensorEntity):
@@ -138,3 +142,39 @@ class SkiStarSensor(SkiStarEntity, SensorEntity):
         if description.coord_fn:
             return description.coord_fn(self.coordinator, self._area, self.area_data)
         return description.value_fn(self.area_data)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int] | None:
+        """How many lifts or slopes the area has in all, on the sensors that count them."""
+        kind = {"lifts": "lift", "slopes": "slope"}.get(self.entity_description.key.split("_")[0])
+        if kind is None:
+            return None
+        return {"total": sum(1 for i in self.area_data.get("items", []) if i["kind"] == kind)}
+
+
+class SkiStarMessage(SkiStarResortEntity, SensorEntity):
+    """A message from the resort. The state is cut at Home Assistant's 255 characters; `text` holds all of it."""
+
+    def __init__(self, coordinator: SkiStarCoordinator, key: str, icon: str) -> None:
+        super().__init__(coordinator)
+        self._key = key
+        self._attr_icon = icon
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_{key}"
+
+    @property
+    def _message(self) -> dict[str, str] | None:
+        return ((self.coordinator.data or {}).get("info") or {}).get(self._key)
+
+    @property
+    def native_value(self) -> str | None:
+        message = self._message
+        if not message:
+            return None
+        text = message["text"].replace("\n", " ")
+        return text if len(text) <= 255 else text[:254] + "…"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str | None]:
+        message = self._message or {}
+        return {key: message.get(key) for key in ("title", "text", "published")}

@@ -8,6 +8,7 @@ from typing import Any
 import aiohttp
 
 from .const import ORIGIN, REQUEST_TIMEOUT, RESORTS, USER_AGENT
+from .info import info_page, parse_info
 from .schedule import parse_schedule
 from .scraper import build_area, parse_food, parse_items, parse_notice, parse_webcams, safe_path
 
@@ -21,6 +22,7 @@ class SkiStarClient:
 
     def __init__(self, session: aiohttp.ClientSession, resort: str) -> None:
         self._session = session
+        self._resort_key = resort
         self._resort = RESORTS[resort]
 
     async def _get(self, path: str) -> str:
@@ -58,6 +60,11 @@ class SkiStarClient:
     async def async_get_notice(self) -> dict[str, str] | None:
         """Fetch the resort's current "Right now" notice (shown on the resort's weather-and-slopes page)."""
         return parse_notice(await self._get(self._resort["base"] + "/"))
+
+    async def async_get_info(self, language: str | None) -> dict[str, dict[str, str] | None]:
+        """Fetch the "Right now" notice and the daily greeting, in the given language when SkiStar's page is known."""
+        path = info_page(self._resort_key, language) or self._resort["base"] + "/"
+        return parse_info(await self._get(path))
 
     async def async_get_webcams(self) -> list[dict[str, str]]:
         """Fetch the resort's webcam list with each camera's current snapshot id."""

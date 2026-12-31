@@ -101,6 +101,11 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except SkiStarError as err:
             _LOGGER.debug("Could not update notice: %s", err)
             notice = (self.data or {}).get("notice")
+        try:
+            info = await self.client.async_get_info(self.hass.config.language)
+        except SkiStarError as err:
+            _LOGGER.debug("Could not update the resort's messages: %s", err)
+            info = (self.data or {}).get("info", {})
         if self._food is None:
             try:
                 self._food = await self.client.async_get_food()
@@ -117,6 +122,6 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 _LOGGER.debug("Could not fetch the season opening hours: %s", err)
         return {
             "areas": areas, "webcams": webcams, "notice": notice, "food": self._food,
-            "schedule": self._schedule,
+            "schedule": self._schedule, "info": info,
             "updated": datetime.now(timezone.utc).isoformat(),
         }
