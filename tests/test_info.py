@@ -39,3 +39,21 @@ def test_page_language():
     assert info.info_page("trysil", "de") is None
     assert info.info_page("are", "sv") is None
     assert info.info_page("trysil", None) is None
+
+
+def test_message_is_dropped_only_after_two_readings():
+    old = {"notice": {"text": "T7 forsinket"}, "greeting": None}
+    gone = {"notice": None, "greeting": None}
+    missing = set()
+    first = info.keep_until_confirmed(old, gone, missing)
+    assert first["notice"] == {"text": "T7 forsinket"}
+    # Back again: nothing happened, and the count starts over.
+    back = info.keep_until_confirmed(first, old, missing)
+    assert back == old and not missing
+    first = info.keep_until_confirmed(back, gone, missing)
+    assert info.keep_until_confirmed(first, gone, missing) == gone
+
+
+def test_changed_message_is_used_at_once():
+    new = {"notice": {"text": "T7 åpen"}, "greeting": None}
+    assert info.keep_until_confirmed({"notice": {"text": "T7 forsinket"}, "greeting": None}, new, set()) == new
