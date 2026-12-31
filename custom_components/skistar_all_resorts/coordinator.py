@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone, tzinfo
 import logging
 from typing import Any
@@ -13,7 +14,10 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from . import hours
 from .client import SkiStarClient, SkiStarError
-from .const import CONF_AREAS, CONF_RESORT, DEFAULT_SCAN_INTERVAL, DOMAIN, RESORTS
+from .const import (
+    CONF_AREAS, CONF_RESORT, DEFAULT_SCAN_INTERVAL, DOMAIN, INFO_FAST_FROM, INFO_FAST_TO, RESORTS,
+)
+from .info import keep_until_confirmed
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -33,6 +37,9 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.resort = entry.data[CONF_RESORT]
         self.area_slugs: list[str] = entry.options.get(CONF_AREAS) or entry.data[CONF_AREAS]
         self.client = SkiStarClient(async_get_clientsession(hass), self.resort)
+        self._info: dict[str, Any] = {}  # latest messages; read by both the full and the quick update
+        self._info_missing: set[str] = set()
+        self._info_lock = asyncio.Lock()
         self._food: list[dict[str, Any]] | None = None  # fetched once; rarely changes
         self._schedule: list[dict[str, Any]] | None = None
         self._schedule_day = None  # date the season schedule was last fetched
@@ -70,6 +77,26 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def area_name(self, slug: str) -> str:
         return RESORTS[self.resort]["areas"].get(slug, slug)
 
+    async def _async_read_info(self) -> bool:
+        """Read the resort's messages; True when they changed. Keeps the last ones when the page can't be read."""
+        async with self._info_lock:
+            try:
+                new = await self.client.async_get_info(self.hass.config.language)
+            except SkiStarError as err:
+                _LOGGER.debug("Could not update the resort's messages: %s", err)
+                return False
+            old, self._info = self._info, keep_until_confirmed(self._info, new, self._info_missing)
+            return self._info != old
+
+    async def async_refresh_info(self, _now: datetime | None = None) -> None:
+        """Quick update of the messages only, while the lifts are open."""
+        if self.data is None or not INFO_FAST_FROM <= self.now().time() < INFO_FAST_TO:
+            return
+        if await self._async_read_info():
+            # Not async_set_updated_data: that would restart the timer of the full update every time.
+            self.data = {**self.data, "info": self._info}
+            self.async_update_listeners()
+
     async def _async_update_data(self) -> dict[str, Any]:
         previous = (self.data or {}).get("areas", {})
         areas: dict[str, Any] = {}
@@ -103,11 +130,7 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except SkiStarError as err:
             _LOGGER.debug("Could not update notice: %s", err)
             notice = (self.data or {}).get("notice")
-        try:
-            info = await self.client.async_get_info(self.hass.config.language)
-        except SkiStarError as err:
-            _LOGGER.debug("Could not update the resort's messages: %s", err)
-            info = (self.data or {}).get("info", {})
+        await self._async_read_info()
         if self._food is None:
             try:
                 self._food = await self.client.async_get_food()
@@ -131,6 +154,6 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 _LOGGER.debug("Could not fetch the season opening hours: %s", err)
         return {
             "areas": areas, "webcams": webcams, "notice": notice, "food": self._food,
-            "schedule": self._schedule, "info": info, "activities": self._activities,
+            "schedule": self._schedule, "info": self._info, "activities": self._activities,
             "updated": datetime.now(timezone.utc).isoformat(),
         }

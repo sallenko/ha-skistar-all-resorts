@@ -19,6 +19,24 @@ def info_page(resort: str, language: str | None) -> str | None:
     return INFO_PAGES.get(resort, {}).get((language or "").split("-")[0].lower())
 
 
+def keep_until_confirmed(
+    old: dict[str, Any], new: dict[str, Any], missing: set[str]
+) -> dict[str, Any]:
+    """Drop a message only when it is gone in two readings in a row.
+
+    One incomplete page would otherwise remove a message and bring the same one back as if it were new.
+    `missing` holds the keys that were gone in the previous reading and is updated here.
+    """
+    result = dict(new)
+    for key in new:
+        if new[key] is None and old.get(key) and key not in missing:
+            missing.add(key)
+            result[key] = old[key]
+        else:
+            missing.discard(key)
+    return result
+
+
 def _text(node: Any) -> str:
     return re.sub(r"\s+", " ", node.get_text(" ", strip=True)).strip() if node else ""
 

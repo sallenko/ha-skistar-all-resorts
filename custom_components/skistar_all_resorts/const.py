@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import time, timedelta
 
 DOMAIN = "skistar_all_resorts"
 ORIGIN = "https://www.skistar.com"
 CONF_AREAS = "areas"
 CONF_RESORT = "resort"
 DEFAULT_SCAN_INTERVAL = timedelta(minutes=10)
+# The resort's own messages (one page) are read more often while the lifts are open, in the resort's local time.
+INFO_SCAN_INTERVAL = timedelta(minutes=2)
+INFO_FAST_FROM = time(7, 30)
+INFO_FAST_TO = time(18, 0)
 REQUEST_TIMEOUT = 15
 USER_AGENT = "HomeAssistant-SkiStarAllResorts/0.1"
 

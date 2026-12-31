@@ -19,7 +19,7 @@ import homeassistant.helpers.config_validation as cv
 from . import hours
 from .cameras import place_cameras
 from .food import place_food
-from .const import DOMAIN, RESORTS
+from .const import DOMAIN, INFO_SCAN_INTERVAL, RESORTS
 from .coordinator import SkiStarConfigEntry, SkiStarCoordinator
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -120,6 +120,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SkiStarConfigEntry) -> b
         coordinator.async_update_listeners()
 
     entry.async_on_unload(async_track_time_interval(hass, _tick, timedelta(minutes=1)))
+    entry.async_on_unload(async_track_time_interval(hass, coordinator.async_refresh_info, INFO_SCAN_INTERVAL))
     return True
 
 
