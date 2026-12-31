@@ -12,6 +12,13 @@ Lifts, slopes, weather, snow depth, opening hours, piste maps, webcams and resta
 | Sälen | Lindvallen, Högfjället, Tandådalen, Hundfjället |
 | Vemdalen | Vemdalsskalet, Björnrike, Klövsjö |
 
+## About this fork
+Fork of [PrimaryInc/ha-skistar-all-resorts](https://github.com/PrimaryInc/ha-skistar-all-resorts) that adds entities for use in your own cards and automations:
+
+- **Right now** and **Daily greeting** sensors with the resort's operations notice and today's message. The full text is in the `text` attribute, and `published` says when SkiStar posted it. Trysil is read in Swedish/Norwegian when Home Assistant is set to Swedish; everything else is in English.
+- **An image entity per webcam** with SkiStar's latest snapshot.
+- **`total`** attribute on the lift and slope counts.
+
 ## Install (HACS / Marketplace)
 1. HACS → ⋮ → **Custom repositories** → add this repository, category **Integration**.
 2. Download **SkiStar All Resorts** and restart Home Assistant.
