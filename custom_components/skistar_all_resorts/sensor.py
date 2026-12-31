@@ -121,6 +121,7 @@ async def async_setup_entry(
         for slug in coordinator.area_slugs
         for description in SENSORS
     )
+    async_add_entities([SkiStarActivities(coordinator)])
     async_add_entities(SkiStarMessage(coordinator, key, icon) for key, icon in MESSAGES)
 
 
@@ -144,12 +145,45 @@ class SkiStarSensor(SkiStarEntity, SensorEntity):
         return description.value_fn(self.area_data)
 
     @property
-    def extra_state_attributes(self) -> dict[str, int] | None:
+    def extra_state_attributes(self) -> dict[str, Any] | None:
         """How many lifts or slopes the area has in all, on the sensors that count them."""
         kind = {"lifts": "lift", "slopes": "slope"}.get(self.entity_description.key.split("_")[0])
         if kind is None:
             return None
-        return {"total": sum(1 for i in self.area_data.get("items", []) if i["kind"] == kind)}
+        items = [i for i in self.area_data.get("items", []) if i["kind"] == kind]
+        attrs: dict[str, Any] = {"total": len(items)}
+        if self.entity_description.key == "lifts_open":
+            attrs["closed"] = [f"{i['number']} {i['name']}".strip() for i in items if not i["open"]]
+        return attrs
+
+
+class SkiStarActivities(SkiStarResortEntity, SensorEntity):
+    """How many of Valle's activities are left today and the next days; `events` lists them."""
+
+    _attr_icon = "mdi:snowman"
+    _attr_translation_key = "valle"
+    _unrecorded_attributes = frozenset({"events"})
+
+    def __init__(self, coordinator: SkiStarCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_valle"
+
+    @property
+    def _events(self) -> list[dict[str, str]] | None:
+        events = (self.coordinator.data or {}).get("activities")
+        if events is None:
+            return None
+        now = self.coordinator.now().strftime("%Y-%m-%d %H:%M")
+        return [e for e in events if f"{e['date']} {e['end'] or e['start'] or '23:59'}" >= now]
+
+    @property
+    def native_value(self) -> int | None:
+        events = self._events
+        return None if events is None else len(events)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"events": self._events or []}
 
 
 class SkiStarMessage(SkiStarResortEntity, SensorEntity):

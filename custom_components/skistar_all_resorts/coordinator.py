@@ -36,6 +36,8 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._food: list[dict[str, Any]] | None = None  # fetched once; rarely changes
         self._schedule: list[dict[str, Any]] | None = None
         self._schedule_day = None  # date the season schedule was last fetched
+        self._activities: list[dict[str, str]] | None = None
+        self._activities_hour = None  # (date, hour) of the last fetch: once an hour is enough
         self._phases: tuple[Any, dict[str, Any]] | None = None  # (cache key, {slug: phases})
 
     def now(self) -> datetime:
@@ -111,6 +113,13 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._food = await self.client.async_get_food()
             except SkiStarError as err:
                 _LOGGER.debug("Could not fetch food and entertainment listing: %s", err)
+        now = self.now()
+        if self._activities_hour != (now.date(), now.hour):
+            try:
+                self._activities = await self.client.async_get_activities(now.date(), self.hass.config.language)
+                self._activities_hour = (now.date(), now.hour)
+            except SkiStarError as err:
+                _LOGGER.debug("Could not fetch Valle's programme: %s", err)
         today = self.now().date()
         if self._schedule_day != today:  # the season schedule changes rarely: once a day is enough
             try:
@@ -122,6 +131,6 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 _LOGGER.debug("Could not fetch the season opening hours: %s", err)
         return {
             "areas": areas, "webcams": webcams, "notice": notice, "food": self._food,
-            "schedule": self._schedule, "info": info,
+            "schedule": self._schedule, "info": info, "activities": self._activities,
             "updated": datetime.now(timezone.utc).isoformat(),
         }

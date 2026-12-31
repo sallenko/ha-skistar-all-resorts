@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import date
 from typing import Any
 
 import aiohttp
 
+from .activities import CALENDAR_PATH, calendar_language, calendar_query, parse_activities
 from .const import ORIGIN, REQUEST_TIMEOUT, RESORTS, USER_AGENT
 from .info import info_page, parse_info
 from .schedule import parse_schedule
@@ -65,6 +67,24 @@ class SkiStarClient:
         """Fetch the "Right now" notice and the daily greeting, in the given language when SkiStar's page is known."""
         path = info_page(self._resort_key, language) or self._resort["base"] + "/"
         return parse_info(await self._get(path))
+
+    async def async_get_activities(self, today: date, language: str | None) -> list[dict[str, str]]:
+        """Fetch Valle's programme for today and the next days."""
+        try:
+            async with asyncio.timeout(REQUEST_TIMEOUT):
+                response = await self._session.post(
+                    ORIGIN + CALENDAR_PATH,
+                    json=calendar_query(self._resort_key, today),
+                    headers={
+                        "User-Agent": USER_AGENT,
+                        "Accept": "application/json",
+                        "Accept-Language": calendar_language(language),
+                    },
+                )
+                response.raise_for_status()
+                return parse_activities(await response.json(content_type=None))
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            raise SkiStarError(str(err)) from err
 
     async def async_get_webcams(self) -> list[dict[str, str]]:
         """Fetch the resort's webcam list with each camera's current snapshot id."""
