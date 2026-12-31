@@ -39,6 +39,9 @@
       "greeting": {
         "name": "Daily greeting"
       },
+      "valle": {
+        "name": "Valle activities"
+      },
       "lifts_open": {
         "name": "Lifts open"
       },
