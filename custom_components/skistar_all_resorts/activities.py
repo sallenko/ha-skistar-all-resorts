@@ -8,7 +8,7 @@ from typing import Any
 
 CALENDAR_PATH = "/__api/calendar/find/"
 VALLE_CATEGORY = "5fa13880c9e29924c09d74f5"
-DAYS_AHEAD = 5
+DAYS_AHEAD = 7
 LANGUAGES = ("sv", "no", "en")
 
 
