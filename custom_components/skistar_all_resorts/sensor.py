@@ -186,7 +186,10 @@ class SkiStarSensor(SkiStarEntity, SensorEntity):
 
 
 class SkiStarActivities(SkiStarResortEntity, SensorEntity):
-    """How many of Valle's activities are left today and the next days; `events` lists them."""
+    """How many of Valle's activities are left today and the next days.
+
+    `events` lists them, and also those that SkiStar has taken out (`removed`); the count leaves them out.
+    """
 
     _attr_icon = "mdi:snowman"
     _attr_translation_key = "valle"
@@ -197,7 +200,7 @@ class SkiStarActivities(SkiStarResortEntity, SensorEntity):
         self._attr_unique_id = f"{coordinator.config_entry.entry_id}_valle"
 
     @property
-    def _events(self) -> list[dict[str, str]] | None:
+    def _events(self) -> list[dict[str, Any]] | None:
         events = (self.coordinator.data or {}).get("activities")
         if events is None:
             return None
@@ -207,7 +210,7 @@ class SkiStarActivities(SkiStarResortEntity, SensorEntity):
     @property
     def native_value(self) -> int | None:
         events = self._events
-        return None if events is None else len(events)
+        return None if events is None else len([e for e in events if not e.get("removed")])
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

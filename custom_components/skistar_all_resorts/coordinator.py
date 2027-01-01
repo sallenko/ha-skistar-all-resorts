@@ -10,9 +10,11 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from . import hours
+from .activities import keep_removed
 from .client import SkiStarClient, SkiStarError
 from .const import (
     CONF_AREAS, CONF_RESORT, DEFAULT_SCAN_INTERVAL, DOMAIN, INFO_FAST_FROM, INFO_FAST_TO, RESORTS,
@@ -43,8 +45,11 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._food: list[dict[str, Any]] | None = None  # fetched once; rarely changes
         self._schedule: list[dict[str, Any]] | None = None
         self._schedule_day = None  # date the season schedule was last fetched
-        self._activities: list[dict[str, str]] | None = None
-        self._activities_hour = None  # (date, hour) of the last fetch: once an hour is enough
+        self._activities: list[dict[str, Any]] | None = None
+        self._activities_hour = None  # (date, hour) of the last fetch: once an hour is enough at night
+        self._activities_missing: dict[tuple, str] = {}
+        # Saved, so that an activity that SkiStar has taken out is still known after a restart.
+        self._activities_store: Store[list[dict[str, Any]]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.activities")
         self._phases: tuple[Any, dict[str, Any]] | None = None  # (cache key, {slug: phases})
 
     def now(self) -> datetime:
@@ -97,6 +102,26 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.data = {**self.data, "info": self._info}
             self.async_update_listeners()
 
+    async def _async_read_activities(self) -> None:
+        """Read Valle's programme: every update while the lifts are open, otherwise once an hour."""
+        now = self.now()
+        hour = (now.date(), now.hour)
+        daytime = INFO_FAST_FROM <= now.time() < INFO_FAST_TO
+        if self._activities_hour == hour and not daytime and not self._activities_missing:
+            return
+        if self._activities is None:
+            self._activities = await self._activities_store.async_load()
+        try:
+            new = await self.client.async_get_activities(now.date(), self.hass.config.language)
+        except SkiStarError as err:
+            _LOGGER.debug("Could not fetch Valle's programme: %s", err)
+            return
+        self._activities_hour = hour
+        rows = keep_removed(self._activities or [], new, self._activities_missing, now.date().isoformat())
+        if rows != self._activities:
+            self._activities = rows
+            await self._activities_store.async_save(rows)
+
     async def _async_update_data(self) -> dict[str, Any]:
         previous = (self.data or {}).get("areas", {})
         areas: dict[str, Any] = {}
@@ -136,13 +161,7 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._food = await self.client.async_get_food()
             except SkiStarError as err:
                 _LOGGER.debug("Could not fetch food and entertainment listing: %s", err)
-        now = self.now()
-        if self._activities_hour != (now.date(), now.hour):
-            try:
-                self._activities = await self.client.async_get_activities(now.date(), self.hass.config.language)
-                self._activities_hour = (now.date(), now.hour)
-            except SkiStarError as err:
-                _LOGGER.debug("Could not fetch Valle's programme: %s", err)
+        await self._async_read_activities()
         today = self.now().date()
         if self._schedule_day != today:  # the season schedule changes rarely: once a day is enough
             try:
