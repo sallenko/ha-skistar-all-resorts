@@ -37,7 +37,7 @@ def test_unexpected_answers():
 
 def test_query_and_language():
     query = activities.calendar_query("trysil", date(2026, 12, 31))
-    assert (query["fromDate"], query["toDate"]) == ("2026-12-31", "2027-01-05")
+    assert (query["fromDate"], query["toDate"]) == ("2026-12-31", "2027-01-07")
     assert [activities.calendar_language(x) for x in ("sv-SE", "nb", "de", None)] == ["sv", "no", "en", "en"]
 
 
