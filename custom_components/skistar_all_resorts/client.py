@@ -10,6 +10,7 @@ import aiohttp
 
 from .activities import CALENDAR_PATH, calendar_language, calendar_query, parse_activities
 from .const import ORIGIN, REQUEST_TIMEOUT, RESORTS, USER_AGENT
+from .forecast import Forecast, forecast_path, parse_forecast
 from .info import info_page, parse_info
 from .schedule import parse_schedule
 from .scraper import build_area, parse_food, parse_items, parse_notice, parse_webcams, safe_path
@@ -57,7 +58,12 @@ class SkiStarClient:
         if area is None:
             raise SkiStarError(f"unexpected page layout for {slug}")
         area.pop("map_path", None)
+        area["forecast_path"] = forecast_path(html)
         return area
+
+    async def async_get_forecast(self, path: str, today: date) -> Forecast:
+        """Fetch an area's hourly temperature forecast."""
+        return await asyncio.to_thread(parse_forecast, await self._get(path), today)
 
     async def async_get_notice(self) -> dict[str, str] | None:
         """Fetch the resort's current "Right now" notice (shown on the resort's weather-and-slopes page)."""

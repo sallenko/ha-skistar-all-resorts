@@ -19,6 +19,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import hours
 from .coordinator import SkiStarConfigEntry, SkiStarCoordinator
 from .entity import SkiStarEntity, SkiStarResortEntity
+from .forecast import STATIONS, day_span
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -147,6 +148,9 @@ async def async_setup_entry(
         for slug in coordinator.area_slugs
         for description in SENSORS
     )
+    async_add_entities(
+        SkiStarForecast(coordinator, slug, station) for slug in coordinator.area_slugs for station in STATIONS
+    )
     async_add_entities([SkiStarActivities(coordinator)])
     async_add_entities(SkiStarMessage(coordinator, key, icon) for key, icon in MESSAGES)
 
@@ -183,6 +187,37 @@ class SkiStarSensor(SkiStarEntity, SensorEntity):
         elif self.entity_description.key == "slopes_open":
             attrs["grades"] = slopes_by_grade(items)
         return attrs
+
+
+class SkiStarForecast(SkiStarEntity, SensorEntity):
+    """Lowest forecast temperature in the skiing day (8-17); `min` and `max` hold the span.
+
+    Shows today until 17, then tomorrow (`date`, `day`).
+    """
+
+    _attr_icon = "mdi:thermometer-lines"
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+
+    def __init__(self, coordinator: SkiStarCoordinator, area: str, station: str) -> None:
+        super().__init__(coordinator, area)
+        self._station = station
+        self._attr_translation_key = f"forecast_{station}"
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_{area}_forecast_{station}"
+
+    @property
+    def _span(self) -> dict[str, Any] | None:
+        forecasts = (self.coordinator.data or {}).get("forecasts") or {}
+        return day_span(forecasts.get(self._area), self._station, self.coordinator.now())
+
+    @property
+    def native_value(self) -> float | None:
+        span = self._span
+        return span["min"] if span else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self._span or {}
 
 
 class SkiStarActivities(SkiStarResortEntity, SensorEntity):

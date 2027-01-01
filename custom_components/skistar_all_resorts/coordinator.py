@@ -19,6 +19,7 @@ from .client import SkiStarClient, SkiStarError
 from .const import (
     CONF_AREAS, CONF_RESORT, DEFAULT_SCAN_INTERVAL, DOMAIN, INFO_FAST_FROM, INFO_FAST_TO, RESORTS,
 )
+from .forecast import Forecast, merge_forecast
 from .info import keep_until_confirmed
 
 _LOGGER = logging.getLogger(__name__)
@@ -50,6 +51,10 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._activities_missing: dict[tuple, str] = {}
         # Saved, so that an activity that SkiStar has taken out is still known after a restart.
         self._activities_store: Store[list[dict[str, Any]]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.activities")
+        self._forecasts: dict[str, Forecast] | None = None
+        self._forecasts_hour: dict[str, Any] = {}  # slug -> (date, hour) of the last fetch
+        # Saved, so that the hours that have passed are still known after a restart.
+        self._forecasts_store: Store[dict[str, Forecast]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.forecasts")
         self._phases: tuple[Any, dict[str, Any]] | None = None  # (cache key, {slug: phases})
 
     def now(self) -> datetime:
@@ -122,6 +127,31 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._activities = rows
             await self._activities_store.async_save(rows)
 
+    async def _async_read_forecasts(self, areas: dict[str, Any]) -> None:
+        """Read each area's temperature forecast once an hour."""
+        now = self.now()
+        hour = (now.date(), now.hour)
+        if self._forecasts is None:
+            self._forecasts = await self._forecasts_store.async_load() or {}
+        forecasts = dict(self._forecasts)
+        for slug, area in areas.items():
+            path = area.get("forecast_path")
+            if not path or self._forecasts_hour.get(slug) == hour:
+                continue
+            try:
+                new = await self.client.async_get_forecast(path, now.date())
+            except SkiStarError as err:
+                _LOGGER.debug("Could not fetch the forecast for %s: %s", slug, err)
+                continue
+            if not new:
+                _LOGGER.debug("No hourly forecast on the page for %s", slug)
+                continue
+            self._forecasts_hour[slug] = hour
+            forecasts[slug] = merge_forecast(forecasts.get(slug, {}), new, now.date())
+        if forecasts != self._forecasts:
+            self._forecasts = forecasts
+            await self._forecasts_store.async_save(forecasts)
+
     async def _async_update_data(self) -> dict[str, Any]:
         previous = (self.data or {}).get("areas", {})
         areas: dict[str, Any] = {}
@@ -162,6 +192,7 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             except SkiStarError as err:
                 _LOGGER.debug("Could not fetch food and entertainment listing: %s", err)
         await self._async_read_activities()
+        await self._async_read_forecasts(areas)
         today = self.now().date()
         if self._schedule_day != today:  # the season schedule changes rarely: once a day is enough
             try:
@@ -174,5 +205,6 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return {
             "areas": areas, "webcams": webcams, "notice": notice, "food": self._food,
             "schedule": self._schedule, "info": self._info, "activities": self._activities,
+            "forecasts": self._forecasts,
             "updated": datetime.now(timezone.utc).isoformat(),
         }
