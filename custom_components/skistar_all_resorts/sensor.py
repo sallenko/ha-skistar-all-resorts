@@ -31,6 +31,31 @@ def _count(kind: str) -> Callable[[dict], int]:
     return lambda area: sum(1 for i in area.get("items", []) if i["kind"] == kind and i["open"])
 
 
+def _label(item: dict) -> str:
+    """"T10 Hesten", or just "61" for a slope that has no name of its own."""
+    number, name = item.get("number", ""), item["name"]
+    return name if name == number else f"{number} {name}".strip()
+
+
+def slopes_by_grade(items: list[dict]) -> dict[str, dict[str, Any]]:
+    """Open, total, partially open and closed slopes per colour, in number order. Snow parks have their own grade."""
+    def order(item: dict) -> tuple[int, str]:
+        number = item.get("number", "")
+        return (int(number) if number.isdigit() else 9999, item["name"])
+
+    grades: dict[str, dict[str, Any]] = {}
+    for item in sorted((i for i in items if i["kind"] == "slope" and i["grade"]), key=order):
+        grade = grades.setdefault(item["grade"], {"open": 0, "total": 0, "partial": [], "closed": []})
+        grade["total"] += 1
+        if item["open"]:
+            grade["open"] += 1
+            if item["status"].lower().startswith("partially"):
+                grade["partial"].append(_label(item))
+        else:
+            grade["closed"].append(_label(item))
+    return grades
+
+
 def _weather(*path: str) -> Callable[[dict], Any]:
     def getter(area: dict) -> Any:
         node: Any = area.get("weather", {})
@@ -154,6 +179,8 @@ class SkiStarSensor(SkiStarEntity, SensorEntity):
         attrs: dict[str, Any] = {"total": len(items)}
         if self.entity_description.key == "lifts_open":
             attrs["closed"] = [f"{i['number']} {i['name']}".strip() for i in items if not i["open"]]
+        elif self.entity_description.key == "slopes_open":
+            attrs["grades"] = slopes_by_grade(items)
         return attrs
 
 

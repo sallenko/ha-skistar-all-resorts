@@ -46,14 +46,14 @@ class SkiStarClient:
         base = self._resort["base"]
         path = f"{base}/SimpleView/" if slug == self._resort["single"] else f"{base}/{slug}/SimpleView/"
         html = await self._get(path)
-        _, map_path = parse_items(html)
+        _, map_path = await asyncio.to_thread(parse_items, html)
         map_html = None
         if map_path:
             try:
                 map_html = await self._get(map_path)
             except SkiStarError:
                 map_html = None  # still useful without marker positions
-        area = build_area(html, map_html)
+        area = await asyncio.to_thread(build_area, html, map_html)
         if area is None:
             raise SkiStarError(f"unexpected page layout for {slug}")
         area.pop("map_path", None)
@@ -61,12 +61,12 @@ class SkiStarClient:
 
     async def async_get_notice(self) -> dict[str, str] | None:
         """Fetch the resort's current "Right now" notice (shown on the resort's weather-and-slopes page)."""
-        return parse_notice(await self._get(self._resort["base"] + "/"))
+        return await asyncio.to_thread(parse_notice, await self._get(self._resort["base"] + "/"))
 
     async def async_get_info(self, language: str | None) -> dict[str, dict[str, str] | None]:
         """Fetch the "Right now" notice and the daily greeting, in the given language when SkiStar's page is known."""
         path = info_page(self._resort_key, language) or self._resort["base"] + "/"
-        return parse_info(await self._get(path))
+        return await asyncio.to_thread(parse_info, await self._get(path))
 
     async def async_get_activities(self, today: date, language: str | None) -> list[dict[str, str]]:
         """Fetch Valle's programme for today and the next days."""
@@ -88,11 +88,11 @@ class SkiStarClient:
 
     async def async_get_webcams(self) -> list[dict[str, str]]:
         """Fetch the resort's webcam list with each camera's current snapshot id."""
-        return parse_webcams(await self._get(self._resort["webcams"] + "WebCamList/"))
+        return await asyncio.to_thread(parse_webcams, await self._get(self._resort["webcams"] + "WebCamList/"))
 
     async def async_get_food(self) -> list[dict[str, Any]]:
         """Fetch the resort's public "Food and entertainment" listing (restaurants, bars, cafés)."""
-        return parse_food(await self._get(self._resort["food"]))
+        return await asyncio.to_thread(parse_food, await self._get(self._resort["food"]))
 
     async def async_get_schedule(self) -> list[dict[str, Any]] | None:
         """Fetch the season opening-hours windows (None when this resort's page isn't supported)."""
