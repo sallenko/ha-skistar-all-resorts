@@ -19,6 +19,7 @@ Fork of [PrimaryInc/ha-skistar-all-resorts](https://github.com/PrimaryInc/ha-ski
 - **An image entity per webcam** with SkiStar's latest snapshot.
 - **Valle activities** sensor with today's and the next five days' programme in the `events` attribute.
 - **`total`** attribute on the lift and slope counts, and **`closed`** with the names of the lifts that are closed today.
+- **`grades`** attribute on the slope count: open, total, partially open and closed slopes per colour (`green`, `blue`, `red`, `black`; snow parks separately).
 
 ## Install (HACS / Marketplace)
 1. HACS → ⋮ → **Custom repositories** → add this repository, category **Integration**.
