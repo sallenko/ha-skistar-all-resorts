@@ -63,6 +63,12 @@
       "temperature_valley": {
         "name": "Temperature (valley)"
       },
+      "forecast_top": {
+        "name": "Forecast temperature (top)"
+      },
+      "forecast_valley": {
+        "name": "Forecast temperature (valley)"
+      },
       "wind_top": {
         "name": "Wind (top)"
       },
