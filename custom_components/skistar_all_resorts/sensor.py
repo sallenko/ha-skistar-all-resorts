@@ -38,17 +38,18 @@ def _label(item: dict) -> str:
 
 
 def slopes_by_grade(items: list[dict]) -> dict[str, dict[str, Any]]:
-    """Open, total, partially open and closed slopes per colour, in number order. Snow parks have their own grade."""
+    """How many slopes are open and which are open, partially open and closed, per colour, in number order. Snow parks have their own grade."""
     def order(item: dict) -> tuple[int, str]:
         number = item.get("number", "")
         return (int(number) if number.isdigit() else 9999, item["name"])
 
     grades: dict[str, dict[str, Any]] = {}
     for item in sorted((i for i in items if i["kind"] == "slope" and i["grade"]), key=order):
-        grade = grades.setdefault(item["grade"], {"open": 0, "total": 0, "partial": [], "closed": []})
+        grade = grades.setdefault(item["grade"], {"open": 0, "total": 0, "open_names": [], "partial": [], "closed": []})
         grade["total"] += 1
         if item["open"]:
             grade["open"] += 1
+            grade["open_names"].append(_label(item))
             if item["status"].lower().startswith("partially"):
                 grade["partial"].append(_label(item))
         else:
