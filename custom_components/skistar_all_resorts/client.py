@@ -13,7 +13,7 @@ from .const import ORIGIN, REQUEST_TIMEOUT, RESORTS, USER_AGENT
 from .forecast import Forecast, forecast_path, parse_forecast
 from .info import info_page, parse_info
 from .schedule import parse_schedule
-from .scraper import build_area, parse_food, parse_items, parse_notice, parse_webcams, safe_path
+from .scraper import build_area, keep_map, parse_food, parse_items, parse_notice, parse_webcams, safe_path
 
 
 class SkiStarError(Exception):
@@ -42,11 +42,13 @@ class SkiStarClient:
         except (aiohttp.ClientError, TimeoutError) as err:
             raise SkiStarError(str(err)) from err
 
+    def _area_path(self, slug: str) -> str:
+        base = self._resort["base"]
+        return f"{base}/SimpleView/" if slug == self._resort["single"] else f"{base}/{slug}/SimpleView/"
+
     async def async_get_area(self, slug: str) -> dict[str, Any]:
         """Fetch one area (lifts, slopes, weather, map)."""
-        base = self._resort["base"]
-        path = f"{base}/SimpleView/" if slug == self._resort["single"] else f"{base}/{slug}/SimpleView/"
-        html = await self._get(path)
+        html = await self._get(self._area_path(slug))
         _, map_path = await asyncio.to_thread(parse_items, html)
         map_html = None
         if map_path:
@@ -60,6 +62,16 @@ class SkiStarClient:
         area.pop("map_path", None)
         area["forecast_path"] = forecast_path(html)
         return area
+
+    async def async_get_area_status(self, slug: str, previous: dict[str, Any]) -> dict[str, Any]:
+        """Fetch one area's lifts, queues, slopes and weather, without reading its map page again."""
+        html = await self._get(self._area_path(slug))
+        area = await asyncio.to_thread(build_area, html, None)
+        if area is None:
+            raise SkiStarError(f"unexpected page layout for {slug}")
+        area.pop("map_path", None)
+        area["forecast_path"] = forecast_path(html)
+        return keep_map(area, previous)
 
     async def async_get_forecast(self, path: str, today: date) -> Forecast:
         """Fetch an area's hourly temperature forecast."""

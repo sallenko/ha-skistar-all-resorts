@@ -223,6 +223,16 @@ def build_area(html: str, map_html: str | None) -> dict[str, Any] | None:
     }
 
 
+def keep_map(area: dict[str, Any], previous: dict[str, Any]) -> dict[str, Any]:
+    """Give an area that was read without its map page the map and the marker positions from last time."""
+    points = {item["id"]: item["point"] for item in previous.get("items", []) if "point" in item}
+    for item in area["items"]:
+        if item["id"] in points:
+            item["point"] = points[item["id"]]
+    area["map"] = previous.get("map")
+    return area
+
+
 GEO = re.compile(r"query=(-?\d+\.\d+),(-?\d+\.\d+)")
 
 

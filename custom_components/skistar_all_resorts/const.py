@@ -9,7 +9,8 @@ ORIGIN = "https://www.skistar.com"
 CONF_AREAS = "areas"
 CONF_RESORT = "resort"
 DEFAULT_SCAN_INTERVAL = timedelta(minutes=10)
-# The resort's own messages (one page) are read more often while the lifts are open, in the resort's local time.
+# The resort's own messages and the areas' lifts, queues, slopes and weather (one page each) are read more often
+# while the lifts are open, in the resort's local time.
 INFO_SCAN_INTERVAL = timedelta(minutes=2)
 INFO_FAST_FROM = time(7, 30)
 INFO_FAST_TO = time(18, 0)

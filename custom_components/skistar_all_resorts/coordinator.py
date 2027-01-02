@@ -27,6 +27,18 @@ _LOGGER = logging.getLogger(__name__)
 type SkiStarConfigEntry = ConfigEntry["SkiStarCoordinator"]
 
 
+def _drop_repeated(areas: dict[str, Any]) -> None:
+    """An item can be listed under several areas; keep it in the first one only."""
+    seen: set[str] = set()
+    for area in areas.values():
+        unique = []
+        for item in area["items"]:
+            if item["id"] not in seen:
+                seen.add(item["id"])
+                unique.append(item)
+        area["items"] = unique
+
+
 class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Fetches all selected areas of a resort."""
 
@@ -98,14 +110,28 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             old, self._info = self._info, keep_until_confirmed(self._info, new, self._info_missing)
             return self._info != old
 
-    async def async_refresh_info(self, _now: datetime | None = None) -> None:
-        """Quick update of the messages only, while the lifts are open."""
+    async def _async_read_status(self) -> dict[str, Any]:
+        """Read lifts, queues, slopes and weather again. Keeps an area's last data when its page can't be read."""
+        areas = dict(self.data.get("areas", {}))
+        for slug, previous in list(areas.items()):
+            try:
+                areas[slug] = await self.client.async_get_area_status(slug, previous)
+            except SkiStarError as err:
+                _LOGGER.debug("Could not update the status of %s: %s", slug, err)
+        _drop_repeated(areas)
+        return areas
+
+    async def async_refresh_quick(self, _now: datetime | None = None) -> None:
+        """Quick update of the messages and of the lifts and their queues, while the lifts are open."""
         if self.data is None or not INFO_FAST_FROM <= self.now().time() < INFO_FAST_TO:
             return
         if await self._async_read_info():
             # Not async_set_updated_data: that would restart the timer of the full update every time.
             self.data = {**self.data, "info": self._info}
             self.async_update_listeners()
+        areas = await self._async_read_status()
+        self.data = {**self.data, "areas": areas, "updated": datetime.now(timezone.utc).isoformat()}
+        self.async_update_listeners()
 
     async def _async_read_activities(self) -> None:
         """Read Valle's programme: every update while the lifts are open, otherwise once an hour."""
@@ -166,15 +192,7 @@ class SkiStarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     areas[slug] = previous[slug]  # keep last good data
         if failures == len(self.area_slugs):
             raise UpdateFailed("SkiStar pages unavailable")
-        # An item can be listed under several areas; keep it in the first one only.
-        seen: set[str] = set()
-        for area in areas.values():
-            unique = []
-            for item in area["items"]:
-                if item["id"] not in seen:
-                    seen.add(item["id"])
-                    unique.append(item)
-            area["items"] = unique
+        _drop_repeated(areas)
         try:
             webcams = await self.client.async_get_webcams()
         except SkiStarError as err:

@@ -120,7 +120,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SkiStarConfigEntry) -> b
         coordinator.async_update_listeners()
 
     entry.async_on_unload(async_track_time_interval(hass, _tick, timedelta(minutes=1)))
-    entry.async_on_unload(async_track_time_interval(hass, coordinator.async_refresh_info, INFO_SCAN_INTERVAL))
+    entry.async_on_unload(async_track_time_interval(hass, coordinator.async_refresh_quick, INFO_SCAN_INTERVAL))
     return True
 
 
