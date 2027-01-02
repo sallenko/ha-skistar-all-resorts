@@ -106,7 +106,7 @@ python -m pytest -q tests
 ```
 Parsing lives in `scraper.py` (pure functions, tested against saved pages from every resort in `tests/fixtures`);
 opening hours in `hours.py`; the season schedule (regular, morning, evening and non-stop windows) in `schedule.py`; webcam placement in `cameras.py`; resorts and camera positions in `const.py`.
-SkiStar has no official API: the pages may change without notice. Polling is kept low (every 10 minutes per selected area). The page with the resort's own messages ("Right now" and the daily greeting) is read every 2 minutes between 07:30 and 18:00 local time.
+SkiStar has no official API: the pages may change without notice. Polling is kept low (every 10 minutes per selected area). The page with the resort's own messages ("Right now" and the daily greeting) and one page per selected area (lifts with their queues, slopes, snow and weather) are read every 2 minutes between 07:30 and 18:00 local time.
 Not affiliated with SkiStar.
 
 License: MIT (see `LICENSE`).
