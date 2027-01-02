@@ -133,3 +133,12 @@ def test_parse_food():
     assert second["address"] == "Fageråsen"
     # No restaurant blocks on the page -> empty list, not an error.
     assert scraper.parse_food("<html><body>nothing here</body></html>") == []
+
+
+def test_keep_map_from_last_time():
+    """The quick update reads the area page without the map page."""
+    full = scraper.build_area(fixture("area_turistsentret.html"), fixture("pistmap.html"))
+    quick = scraper.keep_map(scraper.build_area(fixture("area_turistsentret.html"), None), full)
+    assert any("point" in item for item in quick["items"])
+    assert quick["items"] == full["items"]
+    assert quick["map"] == full["map"]
